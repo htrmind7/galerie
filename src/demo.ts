@@ -26,5 +26,4 @@ function link(id: number): Link {
 
 export const demoSource: PictureSource = {
   thumbLinks: async (ids) => new Map(ids.map((id) => [id, link(id)])),
-  fileLink: async (id) => link(id),
 };

@@ -2,9 +2,12 @@ import { button, el, icon } from './dom';
 import type { Picture, PictureSource } from './types';
 
 const MAX_SCALE = 8;
+// pCloud refuses original file links to web apps: the largest thumbnail is the best we can show.
+const PREVIEW_SIZE = '400x600';
+const LARGE_SIZE = '1024x1024';
 const SWIPE_PX = 60;
 
-/** Full screen picture: pinch to zoom, swipe to the neighbours, download. */
+/** Full screen picture: pinch to zoom, swipe to the neighbours. */
 export class Viewer {
   private readonly element = el('div', 'viewer');
   private readonly image = el('img', 'viewer-image');
@@ -22,15 +25,10 @@ export class Viewer {
   ) {
     this.image.alt = 'Image plein écran, zoomable au pincement';
     this.image.draggable = false;
-    const download = button('download', 'Télécharger', icon('M12 4v11m0 0-4-4m4 4 4-4M5 20h14'), () => {
-      void this.download();
-    });
-    download.append('Télécharger');
     this.element.append(
       this.image,
       this.status,
       button('close', 'Fermer', icon('M6 6l12 12M18 6 6 18'), () => history.back()),
-      download,
     );
     this.element.hidden = true;
     document.body.append(this.element);
@@ -65,11 +63,11 @@ export class Viewer {
     if (next >= 0 && next < this.pictures.length) void this.show(next);
   }
 
-  /** Shows the thumbnail at once, then swaps in the original when it has arrived. */
+  /** Shows a small thumbnail at once, then swaps in the large one when it has arrived. */
   private async show(index: number): Promise<void> {
     const request = ++this.request;
     const current = (): boolean => request === this.request && !this.element.hidden;
-    const { id, type } = this.pictures[index];
+    const { id } = this.pictures[index];
     let loaded = false;
     this.index = index;
     this.reset();
@@ -77,45 +75,32 @@ export class Viewer {
     this.status.textContent = 'Chargement…';
 
     void this.source
-      .thumbLinks([id], '400x600')
+      .thumbLinks([id], PREVIEW_SIZE)
       .then((links) => {
         const preview = links.get(id);
         if (preview && current() && !loaded) this.image.src = preview.url;
       })
       .catch((error: unknown) => console.warn('preview link failed', error));
 
+    const fail = (reason: string): void => {
+      if (current()) this.status.textContent = `Image indisponible (${reason}).`;
+    };
     try {
-      const link = await this.source.fileLink(id, false);
+      const link = (await this.source.thumbLinks([id], LARGE_SIZE)).get(id);
       if (!current()) return;
-      const original = new Image();
-      original.onload = () => {
+      if (!link) return fail('vignette refusée');
+      const large = new Image();
+      large.onload = () => {
         if (!current()) return;
         loaded = true;
         this.image.src = link.url;
         this.status.textContent = '';
       };
-      original.onerror = () => {
-        if (!current()) return;
-        const host = URL.canParse(link.url) ? new URL(link.url).host : 'local';
-        this.status.textContent = `Image illisible (${type}, ${host}).`;
-      };
-      original.src = link.url;
+      large.onerror = () => fail('chargement impossible');
+      large.src = link.url;
     } catch (error) {
-      console.warn('file link failed', error);
-      if (current()) this.status.textContent = `Lien refusé (${error instanceof Error ? error.message : error}).`;
-    }
-  }
-
-  private async download(): Promise<void> {
-    try {
-      const link = await this.source.fileLink(this.pictures[this.index].id, true);
-      const anchor = el('a');
-      anchor.href = link.url;
-      anchor.download = '';
-      anchor.rel = 'noreferrer';
-      anchor.click();
-    } catch (error) {
-      console.warn('download failed', error);
+      console.warn('large thumbnail failed', error);
+      fail(error instanceof Error ? error.message : String(error));
     }
   }
 

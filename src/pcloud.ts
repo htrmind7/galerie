@@ -105,10 +105,4 @@ export class PCloudClient implements PictureSource {
     });
     return new Map(reply.thumbs.filter((t) => t.result === 0).map((t) => [t.fileid, toLink(t)]));
   }
-
-  async fileLink(id: number, download: boolean): Promise<Link> {
-    const params: Record<string, number> = { fileid: id };
-    if (download) params.forcedownload = 1;
-    return toLink(await this.call<LinkReply>('getfilelink', params));
-  }
 }

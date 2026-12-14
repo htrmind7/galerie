@@ -1,7 +1,7 @@
 # Galerie
 
 PWA mobile en lecture seule pour parcourir les images d'un compte pCloud : grille dense groupée
-par date, 7 paliers de zoom au pincement, image plein écran avec téléchargement.
+par date, 7 paliers de zoom au pincement, image plein écran.
 
 Site statique, sans backend : le navigateur parle uniquement à pCloud (imposé par la CSP).
 Le jeton d'accès reste dans le stockage local du téléphone. Aucun secret dans ce dépôt.
@@ -29,6 +29,8 @@ npm run build    # vérification des types + build dans dist/
 - **Périmètre** : toutes les images du compte (celles dont pCloud sait faire une vignette).
 - **Date de regroupement** : `created`, modifiable dans `pictureDate()` (`src/config.ts`).
   L'index est calculé à l'enregistrement : après un changement, effacer les données du site.
+- **Pas d'original** : pCloud refuse `getfilelink` aux applications web (erreur 7010). La
+  visionneuse affiche la plus grande vignette et il n'y a pas de téléchargement.
 - **Index** : méthode `diff` de pCloud, stockée dans IndexedDB. La première ouverture rejoue tout
   l'historique du compte, les suivantes ne chargent que les changements.
 - **Gestes** : Touch Events sur la grille, pour garder le défilement inertiel natif à un doigt.
@@ -38,8 +40,7 @@ npm run build    # vérification des types + build dans dist/
 L'application n'a été testée que contre une API pCloud simulée.
 
 - Appels directs du navigateur à l'API (CORS), y compris `diff` avec un jeton OAuth.
-- Affichage des vignettes et des originaux : pCloud restreint certains liens selon le référent
-  (la page n'en envoie aucun).
+- Affichage des vignettes.
 - Durée de la première indexation à l'échelle réelle.
 
 En cas de blocage : pas de proxy, les images ne doivent pas transiter par un tiers.

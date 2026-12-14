@@ -16,5 +16,4 @@ export interface Link {
 /** Where the grid and the viewer get their links from (pCloud, or the demo). */
 export interface PictureSource {
   thumbLinks(ids: number[], size: string): Promise<Map<number, Link>>;
-  fileLink(id: number, download: boolean): Promise<Link>;
 }

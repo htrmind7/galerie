@@ -215,21 +215,3 @@ svg {
   align-items: center;
   justify-content: center;
 }
-
-.download {
-  position: absolute;
-  left: 50%;
-  bottom: calc(36px + env(safe-area-inset-bottom));
-  transform: translateX(-50%);
-  width: 180px;
-  height: 52px;
-  border-radius: 26px;
-  background: #f0c27b;
-  color: #0d0d0f;
-  font-size: 16px;
-  font-weight: 600;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-}
