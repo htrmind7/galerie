@@ -192,6 +192,17 @@ svg {
   object-fit: contain;
 }
 
+.viewer-status {
+  position: absolute;
+  top: 50%;
+  left: 16px;
+  right: 16px;
+  margin: 0;
+  text-align: center;
+  text-shadow: 0 0 4px #000;
+  pointer-events: none;
+}
+
 .close {
   position: absolute;
   top: calc(20px + env(safe-area-inset-top));

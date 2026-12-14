@@ -8,6 +8,8 @@ const SWIPE_PX = 60;
 export class Viewer {
   private readonly element = el('div', 'viewer');
   private readonly image = el('img', 'viewer-image');
+  private readonly status = el('p', 'viewer-status');
+  private request = 0;
   private pictures: Picture[] = [];
   private index = 0;
   private scale = 1;
@@ -26,6 +28,7 @@ export class Viewer {
     download.append('Télécharger');
     this.element.append(
       this.image,
+      this.status,
       button('close', 'Fermer', icon('M6 6l12 12M18 6 6 18'), () => history.back()),
       download,
     );
@@ -62,15 +65,44 @@ export class Viewer {
     if (next >= 0 && next < this.pictures.length) void this.show(next);
   }
 
+  /** Shows the thumbnail at once, then swaps in the original when it has arrived. */
   private async show(index: number): Promise<void> {
+    const request = ++this.request;
+    const current = (): boolean => request === this.request && !this.element.hidden;
+    const { id, type } = this.pictures[index];
+    let loaded = false;
     this.index = index;
     this.reset();
     this.image.removeAttribute('src');
+    this.status.textContent = 'Chargement…';
+
+    void this.source
+      .thumbLinks([id], '400x600')
+      .then((links) => {
+        const preview = links.get(id);
+        if (preview && current() && !loaded) this.image.src = preview.url;
+      })
+      .catch((error: unknown) => console.warn('preview link failed', error));
+
     try {
-      const link = await this.source.fileLink(this.pictures[index].id, false);
-      if (this.index === index && !this.element.hidden) this.image.src = link.url;
+      const link = await this.source.fileLink(id, false);
+      if (!current()) return;
+      const original = new Image();
+      original.onload = () => {
+        if (!current()) return;
+        loaded = true;
+        this.image.src = link.url;
+        this.status.textContent = '';
+      };
+      original.onerror = () => {
+        if (!current()) return;
+        const host = URL.canParse(link.url) ? new URL(link.url).host : 'local';
+        this.status.textContent = `Image illisible (${type}, ${host}).`;
+      };
+      original.src = link.url;
     } catch (error) {
       console.warn('file link failed', error);
+      if (current()) this.status.textContent = `Lien refusé (${error instanceof Error ? error.message : error}).`;
     }
   }
 
