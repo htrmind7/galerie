@@ -203,6 +203,20 @@ svg {
   pointer-events: none;
 }
 
+.viewer-path {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  margin: 0;
+  font-size: 13px;
+  text-align: center;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  text-shadow: 0 0 4px #000, 0 0 2px #000;
+  pointer-events: none;
+}
+
 .close {
   position: absolute;
   top: calc(20px + env(safe-area-inset-top));

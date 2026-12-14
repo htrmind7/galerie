@@ -13,7 +13,15 @@ export interface Link {
   expires: number;
 }
 
+/** Where a file sits in the account, to find it again in pCloud. */
+export interface Location {
+  /** Folder path from the root, such as "/Images/2026". */
+  folder: string;
+  name: string;
+}
+
 /** Where the grid and the viewer get their links from (pCloud, or the demo). */
 export interface PictureSource {
   thumbLinks(ids: number[], size: string): Promise<Map<number, Link>>;
+  location(id: number): Promise<Location>;
 }

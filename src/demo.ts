@@ -25,5 +25,6 @@ function link(id: number): Link {
 }
 
 export const demoSource: PictureSource = {
+  location: async (id) => ({ folder: '/Démo', name: `image-${id}.svg` }),
   thumbLinks: async (ids) => new Map(ids.map((id) => [id, link(id)])),
 };

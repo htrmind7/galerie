@@ -12,6 +12,7 @@ export class Viewer {
   private readonly element = el('div', 'viewer');
   private readonly image = el('img', 'viewer-image');
   private readonly status = el('p', 'viewer-status');
+  private readonly path = el('p', 'viewer-path');
   private request = 0;
   private pictures: Picture[] = [];
   private index = 0;
@@ -28,6 +29,7 @@ export class Viewer {
     this.element.append(
       this.image,
       this.status,
+      this.path,
       button('close', 'Fermer', icon('M6 6l12 12M18 6 6 18'), () => history.back()),
     );
     this.element.hidden = true;
@@ -73,6 +75,14 @@ export class Viewer {
     this.reset();
     this.image.removeAttribute('src');
     this.status.textContent = 'Chargement…';
+    this.path.textContent = '';
+
+    void this.source
+      .location(id)
+      .then(({ folder, name }) => {
+        if (current()) this.path.textContent = `${folder}\n${name}`;
+      })
+      .catch((error: unknown) => console.warn('location failed', error));
 
     void this.source
       .thumbLinks([id], PREVIEW_SIZE)

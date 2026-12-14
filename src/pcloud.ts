@@ -1,5 +1,5 @@
 import { CLIENT_ID } from './config';
-import type { Link, PictureSource } from './types';
+import type { Link, Location, PictureSource } from './types';
 
 export interface Session {
   token: string;
@@ -77,7 +77,14 @@ function toLink(reply: LinkReply): Link {
   return { url: `https://${reply.hosts[0]}${reply.path}`, expires };
 }
 
+interface Entry {
+  name: string;
+  parentfolderid: number;
+}
+
 export class PCloudClient implements PictureSource {
+  private readonly folders = new Map<number, Promise<Entry>>();
+
   constructor(
     private readonly session: Session,
     private readonly onAuthError: () => void,
@@ -104,5 +111,28 @@ export class PCloudClient implements PictureSource {
       size,
     });
     return new Map(reply.thumbs.filter((t) => t.result === 0).map((t) => [t.fileid, toLink(t)]));
+  }
+
+  async location(id: number): Promise<Location> {
+    const { metadata } = await this.call<{ metadata: Entry }>('stat', { fileid: id });
+    const names: string[] = [];
+    // 0 is the root of the account.
+    for (let folderId = metadata.parentfolderid; folderId !== 0; ) {
+      const folder = await this.folder(folderId);
+      names.unshift(folder.name);
+      folderId = folder.parentfolderid;
+    }
+    return { folder: `/${names.join('/')}`, name: metadata.name };
+  }
+
+  /** Cached for the session: neighbouring pictures share their folders. */
+  private folder(folderid: number): Promise<Entry> {
+    let entry = this.folders.get(folderid);
+    if (!entry) {
+      entry = this.call<{ metadata: Entry }>('listfolder', { folderid, nofiles: 1 }).then((reply) => reply.metadata);
+      entry.catch(() => this.folders.delete(folderid));
+      this.folders.set(folderid, entry);
+    }
+    return entry;
   }
 }
