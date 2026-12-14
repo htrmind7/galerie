@@ -17,6 +17,7 @@ interface Metadata {
 interface DiffEntry {
   event: string;
   diffid: number;
+  time: number;
   metadata?: Metadata;
 }
 
@@ -30,7 +31,7 @@ function toChanges(entries: DiffEntry[]): Changes {
   const folders: number[] = [];
   let reset = false;
 
-  for (const { event, metadata } of entries) {
+  for (const { event, time, metadata } of entries) {
     if (event === 'reset') {
       reset = true;
       files.clear();
@@ -45,7 +46,7 @@ function toChanges(entries: DiffEntry[]): Changes {
       files.set(
         id,
         isPicture
-          ? { id, type, date: pictureDate(metadata), hash: String(metadata.hash), folder: metadata.parentfolderid }
+          ? { id, type, date: pictureDate(metadata, time), hash: String(metadata.hash), folder: metadata.parentfolderid }
           : null,
       );
     } else if (event === 'deletefile') {

@@ -15,6 +15,8 @@ export interface Changes {
 }
 
 const DB_NAME = 'galerie';
+// Bump to rebuild the index when the way records are computed changes.
+const DB_VERSION = 2;
 
 function done(transaction: IDBTransaction): Promise<void> {
   return new Promise((resolve, reject) => {
@@ -35,8 +37,10 @@ export class PictureStore {
   private constructor(private readonly db: IDBDatabase) {}
 
   static async open(): Promise<PictureStore> {
-    const request = indexedDB.open(DB_NAME, 1);
+    const request = indexedDB.open(DB_NAME, DB_VERSION);
     request.onupgradeneeded = () => {
+      // Only a cache of pCloud: dropping it just triggers a full sync.
+      for (const name of Array.from(request.result.objectStoreNames)) request.result.deleteObjectStore(name);
       request.result.createObjectStore('pictures', { keyPath: 'id' }).createIndex('folder', 'folder');
       request.result.createObjectStore('meta');
     };

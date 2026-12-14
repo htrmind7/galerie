@@ -1,9 +1,16 @@
 // pCloud application id. Public by design in the OAuth2 "token" flow: there is no secret.
 export const CLIENT_ID = 'dTYMHChldmL';
 
+// Some files carry corrupted timestamps (e.g. year 30828).
+const OLDEST_PLAUSIBLE = Date.UTC(2000, 0, 1) / 1000;
+const CLOCK_SKEW = 24 * 3600;
+
 // The single place that decides which date groups and sorts the pictures.
-export function pictureDate(meta: { created: number; modified: number }): number {
-  return meta.created;
+// uploaded is the server time of the pCloud event, used when the file dates are unusable.
+export function pictureDate(meta: { created: number; modified: number }, uploaded: number): number {
+  const latest = Date.now() / 1000 + CLOCK_SKEW;
+  const plausible = (date: number): boolean => date >= OLDEST_PLAUSIBLE && date <= latest;
+  return [meta.created, meta.modified].find(plausible) ?? uploaded;
 }
 
 export type Grouping = 'day' | 'month' | 'year';
