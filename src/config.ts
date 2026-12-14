@@ -1,5 +1,5 @@
 // pCloud application id. Public by design in the OAuth2 "token" flow: there is no secret.
-export const CLIENT_ID = '';
+export const CLIENT_ID = 'dTYMHChldmL';
 
 // The single place that decides which date groups and sorts the pictures.
 export function pictureDate(meta: { created: number; modified: number }): number {
