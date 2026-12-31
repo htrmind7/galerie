@@ -109,6 +109,13 @@ svg {
   white-space: nowrap;
 }
 
+.group-count {
+  margin-left: 6px;
+  font-size: 13px;
+  font-weight: 500;
+  color: #9a978f;
+}
+
 .cell {
   position: absolute;
   top: 0;
