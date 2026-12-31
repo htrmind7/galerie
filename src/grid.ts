@@ -84,6 +84,23 @@ export class Grid {
     this.render();
   }
 
+  /** Best thumbnail already known for a picture, to show it full screen without waiting. */
+  thumbnail(id: number): string | undefined {
+    return this.thumbs.best(id, '400x600')?.url;
+  }
+
+  /** Picture in the middle of the screen, unless the grid is at its top. */
+  centerPicture(): Picture | undefined {
+    const top = this.scroller.scrollTop;
+    if (top <= HEADER) return undefined;
+    return this.pictures[indexAt(this.layout, this.scroller.clientWidth / 2, top + this.scroller.clientHeight / 2)];
+  }
+
+  scrollToTop(): void {
+    this.scroller.scrollTop = 0;
+    this.render();
+  }
+
   /** Scrolls only if the picture is not already on screen. */
   reveal(index: number): void {
     if (!this.pictures[index]) return;
@@ -180,8 +197,8 @@ export class Grid {
     const width = this.scroller.clientWidth || window.innerWidth;
     this.layout = computeLayout(this.pictures, grouping, columns, width);
     this.jump = undefined;
-    // Room at the bottom so that the zoom control never hides the last row.
-    this.content.style.height = `${this.layout.height + 96}px`;
+    // Room at the bottom so that the floating controls never hide the last row.
+    this.content.style.height = `${this.layout.height + 148}px`;
   }
 
   private relayout(): void {

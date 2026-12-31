@@ -1,7 +1,8 @@
 # Galerie
 
 PWA mobile en lecture seule pour parcourir les images d'un compte pCloud : grille dense groupée
-par date, 7 paliers de zoom au pincement, frise repliable pour aller à une année ou un mois, image plein écran.
+par date, 7 paliers de zoom au pincement, frise repliable pour aller à une année ou un mois, filtre
+par dossier, favoris, image plein écran.
 
 Site statique, sans backend : le navigateur parle uniquement à pCloud (imposé par la CSP).
 Le jeton d'accès reste dans le stockage local du téléphone. Aucun secret dans ce dépôt.
@@ -31,6 +32,8 @@ npm run build    # vérification des types + build dans dist/
   L'index est calculé à l'enregistrement : après un changement, effacer les données du site.
 - **Pas d'original** : pCloud refuse `getfilelink` aux applications web (erreur 7010). La
   visionneuse affiche la plus grande vignette et il n'y a pas de téléchargement.
+- **Filtre par dossier** : un dossier inclut ses sous-dossiers.
+- **Favoris** : dans le stockage local du téléphone, donc perdus si les données du site sont effacées.
 - **Index** : méthode `diff` de pCloud, stockée dans IndexedDB. La première ouverture rejoue tout
   l'historique du compte, les suivantes ne chargent que les changements.
 - **Gestes** : Touch Events sur la grille, pour garder le défilement inertiel natif à un doigt.

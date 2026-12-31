@@ -1,18 +1,34 @@
 import { button, el, icon } from './dom';
+import type { Favorites } from './favorites';
+import { HEART_ICON } from './filter';
+import { LargeImages } from './preload';
 import type { Picture, PictureSource } from './types';
 
 const MAX_SCALE = 8;
-// pCloud refuses original file links to web apps: the largest thumbnail is the best we can show.
 const PREVIEW_SIZE = '400x600';
-const LARGE_SIZE = '1024x1024';
 const SWIPE_PX = 60;
+
+interface ViewerOptions {
+  favorites: Favorites;
+  /** Thumbnail already loaded by the grid, if any. */
+  preview: (id: number) => string | undefined;
+  onFolder: (picture: Picture, folderName: string) => void;
+  onClose: (picture: Picture) => void;
+}
 
 /** Full screen picture: pinch to zoom, swipe to the neighbours. */
 export class Viewer {
   private readonly element = el('div', 'viewer');
   private readonly image = el('img', 'viewer-image');
   private readonly status = el('p', 'viewer-status');
-  private readonly path = el('p', 'viewer-path');
+  /** Where the picture is stored. A tap shows its folder. */
+  private readonly path = el('button', 'viewer-path');
+  private readonly heart: HTMLButtonElement;
+  private readonly large: LargeImages;
+  private readonly favorites: Favorites;
+  private readonly preview: ViewerOptions['preview'];
+  private readonly onClose: ViewerOptions['onClose'];
+  private folderName = '';
   private request = 0;
   private pictures: Picture[] = [];
   private index = 0;
@@ -22,8 +38,18 @@ export class Viewer {
 
   constructor(
     private readonly source: PictureSource,
-    private readonly onClose: (index: number) => void,
+    { favorites, preview, onFolder, onClose }: ViewerOptions,
   ) {
+    this.favorites = favorites;
+    this.preview = preview;
+    this.onClose = onClose;
+    this.large = new LargeImages(source);
+    this.path.type = 'button';
+    this.path.addEventListener('click', () => onFolder(this.pictures[this.index], this.folderName));
+    this.heart = button('heart', 'Favori', icon(HEART_ICON), () => {
+      this.favorites.toggle(this.pictures[this.index].id);
+      this.updateFavorite();
+    });
     this.image.alt = 'Image plein écran, zoomable au pincement';
     this.image.draggable = false;
     this.element.append(
@@ -31,13 +57,12 @@ export class Viewer {
       this.status,
       this.path,
       button('close', 'Fermer', icon('M6 6l12 12M18 6 6 18'), () => history.back()),
+      this.heart,
     );
     this.element.hidden = true;
     document.body.append(this.element);
     this.listenGestures();
 
-    // The Android back button closes the picture instead of leaving the app.
-    window.addEventListener('popstate', () => this.close());
     window.addEventListener('keydown', (event) => {
       if (this.element.hidden) return;
       if (event.key === 'Escape') history.back();
@@ -46,72 +71,100 @@ export class Viewer {
     });
   }
 
+  /** Picture on screen, if the viewer is open. */
+  get current(): Picture | undefined {
+    return this.element.hidden ? undefined : this.pictures[this.index];
+  }
+
   open(pictures: Picture[], index: number): void {
     this.pictures = pictures;
     this.element.hidden = false;
-    history.pushState({ viewer: true }, '');
-    void this.show(index);
+    void this.show(index, 1);
   }
 
-  private close(): void {
+  close(): void {
     if (this.element.hidden) return;
     this.element.hidden = true;
     this.image.removeAttribute('src');
-    this.onClose(this.index);
+    this.large.keep([]);
+    this.onClose(this.pictures[this.index]);
   }
 
   private step(delta: number): void {
     const next = this.index + delta;
-    if (next >= 0 && next < this.pictures.length) void this.show(next);
+    if (next >= 0 && next < this.pictures.length) void this.show(next, delta);
   }
 
-  /** Shows a small thumbnail at once, then swaps in the large one when it has arrived. */
-  private async show(index: number): Promise<void> {
+  /** Shows the picture at once if it was preloaded, else a thumbnail until the large one has arrived. */
+  private async show(index: number, direction: number): Promise<void> {
     const request = ++this.request;
     const current = (): boolean => request === this.request && !this.element.hidden;
-    const { id } = this.pictures[index];
-    let loaded = false;
+    const picture = this.pictures[index];
+    const { id } = picture;
     this.index = index;
     this.reset();
-    this.image.removeAttribute('src');
-    this.status.textContent = 'Chargement…';
-    this.path.textContent = '';
+    this.updateFavorite();
+    this.path.hidden = true;
 
     void this.source
       .location(id)
       .then(({ folder, name }) => {
-        if (current()) this.path.textContent = `${folder}\n${name}`;
+        if (!current()) return;
+        this.folderName = folder.slice(folder.lastIndexOf('/') + 1);
+        this.path.textContent = `${folder}\n${name}`;
+        this.path.setAttribute('aria-label', `${folder}, ${name} : voir ce dossier`);
+        this.path.hidden = false;
       })
       .catch((error: unknown) => console.warn('location failed', error));
 
+    // In the direction of the swipe first.
+    const neighbours = [index + direction, index - direction, index + 2 * direction]
+      .map((i) => this.pictures[i]?.id)
+      .filter((neighbour) => neighbour !== undefined);
+    this.large.keep([id, ...neighbours]);
+
+    const ready = this.large.ready(id);
+    if (ready) {
+      this.image.src = ready;
+      this.status.textContent = '';
+    } else {
+      this.status.textContent = 'Chargement…';
+      this.showPreview(id, () => current() && !this.large.ready(id));
+      try {
+        const url = await this.large.load(id);
+        if (!current()) return;
+        this.image.src = url;
+        this.status.textContent = '';
+      } catch (error) {
+        if (!current()) return;
+        console.warn('large thumbnail failed', error);
+        this.status.textContent = `Image indisponible (${error instanceof Error ? error.message : String(error)}).`;
+      }
+    }
+    // Only now, so that the neighbours never slow down the picture on screen.
+    for (const neighbour of neighbours) {
+      this.large.load(neighbour).catch((error: unknown) => console.warn('preload failed', error));
+    }
+  }
+
+  private showPreview(id: number, wanted: () => boolean): void {
+    const known = this.preview(id);
+    if (known) {
+      this.image.src = known;
+      return;
+    }
+    this.image.removeAttribute('src');
     void this.source
       .thumbLinks([id], PREVIEW_SIZE)
       .then((links) => {
-        const preview = links.get(id);
-        if (preview && current() && !loaded) this.image.src = preview.url;
+        const link = links.get(id);
+        if (link && wanted()) this.image.src = link.url;
       })
       .catch((error: unknown) => console.warn('preview link failed', error));
+  }
 
-    const fail = (reason: string): void => {
-      if (current()) this.status.textContent = `Image indisponible (${reason}).`;
-    };
-    try {
-      const link = (await this.source.thumbLinks([id], LARGE_SIZE)).get(id);
-      if (!current()) return;
-      if (!link) return fail('vignette refusée');
-      const large = new Image();
-      large.onload = () => {
-        if (!current()) return;
-        loaded = true;
-        this.image.src = link.url;
-        this.status.textContent = '';
-      };
-      large.onerror = () => fail('chargement impossible');
-      large.src = link.url;
-    } catch (error) {
-      console.warn('large thumbnail failed', error);
-      fail(error instanceof Error ? error.message : String(error));
-    }
+  private updateFavorite(): void {
+    this.heart.setAttribute('aria-pressed', String(this.favorites.has(this.pictures[this.index].id)));
   }
 
   private reset(): void {
