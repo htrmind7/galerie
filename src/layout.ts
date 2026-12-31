@@ -20,9 +20,32 @@ export interface Layout {
   height: number;
 }
 
+/** A year or a month of the timeline. */
+export interface Period {
+  label: string;
+  /** Index of the first picture of the period. */
+  start: number;
+  count: number;
+}
+
+export interface YearPeriod extends Period {
+  year: number;
+  months: Period[];
+}
+
 const dayFormat = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short' });
 const dayYearFormat = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' });
 const monthFormat = new Intl.DateTimeFormat('fr-FR', { month: 'long', year: 'numeric' });
+
+const monthOnlyFormat = new Intl.DateTimeFormat('fr-FR', { month: 'long' });
+
+export function countLabel(count: number): string {
+  return `${count.toLocaleString('fr-FR')} ${count > 1 ? 'images' : 'image'}`;
+}
+
+function capitalize(text: string): string {
+  return text[0].toUpperCase() + text.slice(1);
+}
 
 function groupKey(date: Date, grouping: Grouping): number {
   if (grouping === 'year') return date.getFullYear();
@@ -32,10 +55,7 @@ function groupKey(date: Date, grouping: Grouping): number {
 
 function groupLabel(date: Date, grouping: Grouping): string {
   if (grouping === 'year') return String(date.getFullYear());
-  if (grouping === 'month') {
-    const label = monthFormat.format(date);
-    return label[0].toUpperCase() + label.slice(1);
-  }
+  if (grouping === 'month') return capitalize(monthFormat.format(date));
   const today = new Date();
   const yesterday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1);
   if (date.toDateString() === today.toDateString()) return "Aujourd'hui";
@@ -67,6 +87,28 @@ export function computeLayout(pictures: Picture[], grouping: Grouping, columns: 
     top += HEADER + Math.ceil(group.count / columns) * (cellHeight + GAP);
   }
   return { groups, columns, cellWidth, cellHeight, height: top };
+}
+
+/** Years and their months, whatever the zoom level. `pictures` must be sorted by date, newest first. */
+export function computePeriods(pictures: Picture[]): YearPeriod[] {
+  const years: YearPeriod[] = [];
+  const date = new Date();
+  let key = NaN;
+
+  pictures.forEach((picture, start) => {
+    date.setTime(picture.date * 1000);
+    const next = groupKey(date, 'month');
+    if (next !== key) {
+      key = next;
+      const year = date.getFullYear();
+      if (years.at(-1)?.year !== year) years.push({ year, label: String(year), start, count: 0, months: [] });
+      years[years.length - 1].months.push({ label: capitalize(monthOnlyFormat.format(date)), start, count: 0 });
+    }
+    const current = years[years.length - 1];
+    current.count++;
+    current.months[current.months.length - 1].count++;
+  });
+  return years;
 }
 
 export function cellPosition(layout: Layout, group: Group, index: number): { x: number; y: number } {

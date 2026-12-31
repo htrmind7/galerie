@@ -183,6 +183,129 @@ svg {
   font-weight: 600;
 }
 
+/* Timeline */
+.timeline {
+  position: fixed;
+  top: env(safe-area-inset-top);
+  right: 0;
+  max-height: calc(100% - env(safe-area-inset-top));
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  pointer-events: none;
+}
+
+.timeline.open {
+  bottom: 0;
+  width: 192px;
+  border-left: 1px solid #2a2a30;
+  background: rgba(18, 18, 20, 0.92);
+  pointer-events: auto;
+}
+
+/* The zoom control and the status stay centered on what the panel leaves visible. */
+.timeline.open ~ .zoom {
+  left: calc((100% - 192px) / 2);
+}
+
+.timeline.open ~ .status {
+  right: 208px;
+}
+
+.timeline-toggle {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  margin: 4px 8px;
+  border-radius: 22px;
+  background: rgba(18, 18, 20, 0.8);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: auto;
+}
+
+.timeline.open .timeline-toggle {
+  color: #f0c27b;
+}
+
+.timeline-list,
+.timeline-months {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.timeline-list {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  padding-bottom: calc(16px + env(safe-area-inset-bottom));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  scrollbar-width: none;
+}
+
+.timeline-year {
+  display: flex;
+}
+
+.timeline-jump {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  height: 44px;
+  padding: 0 4px 0 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.timeline-months .timeline-jump {
+  height: 40px;
+  padding: 0 44px 0 28px;
+  font-size: 14px;
+  font-weight: 500;
+  color: #d8d5cd;
+}
+
+.timeline-jump[aria-current] {
+  color: #f0c27b;
+}
+
+.timeline-months .timeline-jump[aria-current] {
+  background: rgba(240, 194, 123, 0.14);
+}
+
+.timeline-count {
+  font-size: 13px;
+  font-weight: 500;
+  color: #9a978f;
+  font-variant-numeric: tabular-nums;
+}
+
+.timeline-fold {
+  flex: none;
+  width: 40px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #9a978f;
+}
+
+.timeline-fold svg {
+  width: 18px;
+  height: 18px;
+}
+
+.timeline-fold[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+
 /* Viewer */
 .viewer {
   position: fixed;
