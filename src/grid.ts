@@ -23,6 +23,8 @@ export class Grid {
   private readonly thumbs: ThumbLoader;
   private readonly timeline = new Timeline((index) => this.jumpTo(index));
   private pictures: Picture[] = [];
+  /** Groups hold the copies of one picture instead of a period. */
+  private byCopies = false;
   private level = Number(localStorage.getItem(LEVEL_KEY) ?? DEFAULT_LEVEL);
   private layout: Layout = computeLayout([], 'day', 1, 1);
   private frame = 0;
@@ -48,7 +50,7 @@ export class Grid {
     this.status.setAttribute('role', 'status');
     this.scroller.append(this.content);
     this.element.append(this.scroller, this.timeline.element, this.status, zoom);
-    this.label.textContent = ZOOM_LEVELS[this.level].label;
+    this.updateLabel();
 
     this.scroller.addEventListener('scroll', () => this.schedule(), { passive: true });
     this.content.addEventListener('click', (event) => {
@@ -63,8 +65,8 @@ export class Grid {
     this.status.textContent = text;
   }
 
-  /** Newest first. Keeps the picture at the top of the screen in place. */
-  setPictures(pictures: Picture[]): void {
+  /** Newest first, or sets of copies. Keeps the picture at the top of the screen in place. */
+  setPictures(pictures: Picture[], byCopies = false): void {
     const top = this.scroller.scrollTop;
     const index = top > HEADER ? indexAt(this.layout, 0, top + HEADER) : -1;
     const anchor = index < 0 ? undefined : this.pictures[index];
@@ -74,9 +76,11 @@ export class Grid {
     for (const p of pictures) if (hashes.has(p.id) && hashes.get(p.id) !== p.hash) this.thumbs.forget(p.id);
 
     this.pictures = pictures;
+    this.byCopies = byCopies;
+    this.updateLabel();
     this.clearCells();
     this.computeLayout();
-    this.timeline.setPeriods(computePeriods(pictures));
+    this.timeline.setPeriods(byCopies ? [] : computePeriods(pictures));
     const moved = anchor ? pictures.findIndex((p) => p.id === anchor.id) : -1;
     if (moved >= 0) {
       this.scroller.scrollTop = cellPosition(this.layout, groupOf(this.layout, moved), moved).y - offset;
@@ -137,7 +141,7 @@ export class Grid {
 
     this.level = level;
     localStorage.setItem(LEVEL_KEY, String(level));
-    this.label.textContent = ZOOM_LEVELS[level].label;
+    this.updateLabel();
     this.computeLayout();
     this.headers.forEach((header) => header.remove());
     this.headers.clear();
@@ -192,10 +196,14 @@ export class Grid {
     });
   }
 
+  private updateLabel(): void {
+    this.label.textContent = this.byCopies ? 'Taille' : ZOOM_LEVELS[this.level].label;
+  }
+
   private computeLayout(): void {
     const { grouping, columns } = ZOOM_LEVELS[this.level];
     const width = this.scroller.clientWidth || window.innerWidth;
-    this.layout = computeLayout(this.pictures, grouping, columns, width);
+    this.layout = computeLayout(this.pictures, this.byCopies ? 'copies' : grouping, columns, width);
     this.jump = undefined;
     // Room at the bottom so that the floating controls never hide the last row.
     this.content.style.height = `${this.layout.height + 148}px`;
@@ -255,7 +263,7 @@ export class Grid {
       liveHeaders.add(g);
       if (!this.headers.has(g)) {
         const header = el('h2', 'group-title', group.label);
-        header.append(' ', el('span', 'group-count', countLabel(group.count)));
+        header.append(' ', el('span', 'group-count', this.byCopies ? `${group.count} copies` : countLabel(group.count)));
         header.style.transform = `translateY(${group.top}px)`;
         this.headers.set(g, header);
         this.content.append(header);
