@@ -219,6 +219,8 @@ export class Grid {
       liveHeaders.add(g);
       if (!this.headers.has(g)) {
         const header = el('h2', 'group-title', group.label);
+        const count = `${group.count.toLocaleString('fr-FR')} ${group.count > 1 ? 'images' : 'image'}`;
+        header.append(' ', el('span', 'group-count', count));
         header.style.transform = `translateY(${group.top}px)`;
         this.headers.set(g, header);
         this.content.append(header);
