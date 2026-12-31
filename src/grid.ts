@@ -1,7 +1,8 @@
 import { DEFAULT_LEVEL, ZOOM_LEVELS } from './config';
 import { button, el, icon } from './dom';
-import { cellPosition, computeLayout, GAP, groupAt, groupOf, HEADER, indexAt, type Layout } from './layout';
+import { cellPosition, computeLayout, computePeriods, countLabel, GAP, groupAt, groupOf, HEADER, indexAt, type Layout } from './layout';
 import { ThumbLoader } from './thumbs';
+import { Timeline } from './timeline';
 import type { Picture, PictureSource } from './types';
 
 const LEVEL_KEY = 'galerie.level';
@@ -20,12 +21,15 @@ export class Grid {
   private readonly cells = new Map<number, HTMLButtonElement>();
   private readonly headers = new Map<number, HTMLHeadingElement>();
   private readonly thumbs: ThumbLoader;
+  private readonly timeline = new Timeline((index) => this.jumpTo(index));
   private pictures: Picture[] = [];
   private level = Number(localStorage.getItem(LEVEL_KEY) ?? DEFAULT_LEVEL);
   private layout: Layout = computeLayout([], 'day', 1, 1);
   private frame = 0;
   private lastTop = 0;
   private settle = 0;
+  /** Last jump, valid until the grid scrolls away from it. */
+  private jump: { index: number; top: number } | undefined;
 
   constructor(
     source: PictureSource,
@@ -43,7 +47,7 @@ export class Grid {
     );
     this.status.setAttribute('role', 'status');
     this.scroller.append(this.content);
-    this.element.append(this.scroller, this.status, zoom);
+    this.element.append(this.scroller, this.timeline.element, this.status, zoom);
     this.label.textContent = ZOOM_LEVELS[this.level].label;
 
     this.scroller.addEventListener('scroll', () => this.schedule(), { passive: true });
@@ -72,6 +76,7 @@ export class Grid {
     this.pictures = pictures;
     this.clearCells();
     this.computeLayout();
+    this.timeline.setPeriods(computePeriods(pictures));
     const moved = anchor ? pictures.findIndex((p) => p.id === anchor.id) : -1;
     if (moved >= 0) {
       this.scroller.scrollTop = cellPosition(this.layout, groupOf(this.layout, moved), moved).y - offset;
@@ -88,6 +93,15 @@ export class Grid {
     if (y < top || y + this.layout.cellHeight > top + view) {
       this.scroller.scrollTop = y - (view - this.layout.cellHeight) / 2;
     }
+  }
+
+  /** Puts the picture at the top of the screen, below its title when it opens a group. */
+  private jumpTo(index: number): void {
+    const group = groupOf(this.layout, index);
+    this.scroller.scrollTop = index === group.start ? group.top : cellPosition(this.layout, group, index).y;
+    // Read back: the browser rounds it, and stops at the end of the content.
+    this.jump = { index, top: this.scroller.scrollTop };
+    this.render();
   }
 
   private zoomBy(delta: number, x = this.scroller.clientWidth / 2, y = this.scroller.clientHeight / 2): void {
@@ -165,6 +179,7 @@ export class Grid {
     const { grouping, columns } = ZOOM_LEVELS[this.level];
     const width = this.scroller.clientWidth || window.innerWidth;
     this.layout = computeLayout(this.pictures, grouping, columns, width);
+    this.jump = undefined;
     // Room at the bottom so that the zoom control never hides the last row.
     this.content.style.height = `${this.layout.height + 96}px`;
   }
@@ -201,6 +216,10 @@ export class Grid {
     const top = this.scroller.scrollTop;
     const fast = Math.abs(top - this.lastTop) > view * FAST_SCROLL;
     this.lastTop = top;
+    if (this.jump?.top !== top) this.jump = undefined;
+    // End of the first row: right after a jump, its start may still belong to the previous period.
+    const first = this.jump?.index ?? indexAt(this.layout, this.scroller.clientWidth, top + HEADER);
+    if (first >= 0) this.timeline.setCurrent(first);
     // Dense levels already hold hundreds of cells per screen: keep a smaller margin.
     const margin = view * (this.layout.columns >= 10 ? 0.4 : 1);
     const from = top - margin;
@@ -219,8 +238,7 @@ export class Grid {
       liveHeaders.add(g);
       if (!this.headers.has(g)) {
         const header = el('h2', 'group-title', group.label);
-        const count = `${group.count.toLocaleString('fr-FR')} ${group.count > 1 ? 'images' : 'image'}`;
-        header.append(' ', el('span', 'group-count', count));
+        header.append(' ', el('span', 'group-count', countLabel(group.count)));
         header.style.transform = `translateY(${group.top}px)`;
         this.headers.set(g, header);
         this.content.append(header);
