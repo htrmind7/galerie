@@ -1,6 +1,26 @@
-import type { Link, Picture, PictureSource } from './types';
+import type { Folder, Link, Picture, PictureSource } from './types';
 
 // "?demo" fills the grid with generated gradients, to try the gestures without an account.
+
+const FOLDERS: Folder[] = [
+  { id: 1, name: 'Images', parent: 0 },
+  { id: 2, name: 'Paysages', parent: 1 },
+  { id: 3, name: 'Montagne', parent: 2 },
+  { id: 4, name: 'Mer', parent: 2 },
+  { id: 5, name: 'Portraits', parent: 1 },
+  { id: 6, name: 'Captures d’écran', parent: 0 },
+  { id: 7, name: 'Vide', parent: 0 },
+];
+
+// Runs of 40 pictures, spread over the root and every folder but the empty one.
+function folderOf(id: number): number {
+  return Math.floor(id / 40) % 7;
+}
+
+function folderPath(id: number): string {
+  const folder = FOLDERS.find((f) => f.id === id);
+  return folder ? `${folderPath(folder.parent)}/${folder.name}` : '';
+}
 
 export function demoPictures(count: number): Picture[] {
   const now = Math.floor(Date.now() / 1000);
@@ -10,7 +30,7 @@ export function demoPictures(count: number): Picture[] {
     date: now - i * 576,
     hash: '0',
     type: 'image/svg+xml',
-    folder: 0,
+    folder: folderOf(i + 1),
   }));
 }
 
@@ -25,6 +45,7 @@ function link(id: number): Link {
 }
 
 export const demoSource: PictureSource = {
-  location: async (id) => ({ folder: '/Démo', name: `image-${id}.svg` }),
+  location: async (id) => ({ folder: folderPath(folderOf(id)) || '/', name: `image-${id}.svg` }),
+  folders: async () => FOLDERS,
   thumbLinks: async (ids) => new Map(ids.map((id) => [id, link(id)])),
 };

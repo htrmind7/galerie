@@ -20,8 +20,17 @@ export interface Location {
   name: string;
 }
 
+export interface Folder {
+  id: number;
+  name: string;
+  /** 0 is the root of the account. */
+  parent: number;
+}
+
 /** Where the grid and the viewer get their links from (pCloud, or the demo). */
 export interface PictureSource {
   thumbLinks(ids: number[], size: string): Promise<Map<number, Link>>;
   location(id: number): Promise<Location>;
+  /** Every folder of the account, the root left out. */
+  folders(): Promise<Folder[]>;
 }

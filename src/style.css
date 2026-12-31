@@ -183,6 +183,207 @@ svg {
   font-weight: 600;
 }
 
+/* Filter */
+.filter-toggle {
+  position: fixed;
+  top: calc(4px + env(safe-area-inset-top));
+  right: 60px;
+  width: 44px;
+  height: 44px;
+  border-radius: 22px;
+  background: rgba(18, 18, 20, 0.8);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.filtered .filter-toggle {
+  color: #f0c27b;
+}
+
+.chip {
+  position: fixed;
+  left: 50%;
+  bottom: calc(88px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: min(320px, calc(100% - 32px));
+  height: 44px;
+  padding: 0 14px 0 18px;
+  border-radius: 22px;
+  border: 1px solid #2a2a30;
+  background: rgba(18, 18, 20, 0.92);
+  color: #f0c27b;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.timeline.open:not([hidden]) ~ .chip {
+  max-width: calc(100% - 192px - 16px);
+}
+
+.chip svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+
+.chip-name,
+.filter-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.filtered .status {
+  bottom: calc(144px + env(safe-area-inset-bottom));
+}
+
+.filter {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  padding-top: env(safe-area-inset-top);
+  background: #0d0d0f;
+  display: flex;
+  flex-direction: column;
+  outline: none;
+}
+
+.filter-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px;
+}
+
+.filter-close,
+.filter-fold {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.filter-title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.filter-body {
+  flex: 1;
+  min-height: 0;
+  padding-bottom: calc(24px + env(safe-area-inset-bottom));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+
+.filter-heading {
+  margin: 20px 16px 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #9a978f;
+}
+
+.filter-search {
+  display: block;
+  width: calc(100% - 32px);
+  height: 44px;
+  margin: 0 16px 8px;
+  padding: 0 16px;
+  border: 1px solid #2a2a30;
+  border-radius: 22px;
+  background: #18181b;
+  color: inherit;
+  font: inherit;
+  font-size: 16px;
+  user-select: text;
+}
+
+.filter-search::placeholder {
+  color: #9a978f;
+}
+
+.filter-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.filter-list .filter-list {
+  padding-left: 16px;
+}
+
+.filter-line {
+  display: flex;
+}
+
+.filter-row {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  min-height: 48px;
+  padding: 6px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 15px;
+  text-align: left;
+}
+
+.filter-row[aria-current] {
+  color: #f0c27b;
+}
+
+.filter-path {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 13px;
+  color: #9a978f;
+}
+
+.filter-count {
+  flex: none;
+  font-size: 13px;
+  color: #9a978f;
+  font-variant-numeric: tabular-nums;
+}
+
+.filter-fold {
+  color: #9a978f;
+}
+
+.filter-fold svg {
+  width: 18px;
+  height: 18px;
+}
+
+.filter-fold[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+
+.filter-note {
+  margin: 8px 16px;
+  font-size: 14px;
+  color: #9a978f;
+}
+
+.filter-retry {
+  height: 44px;
+  padding: 0 16px;
+  color: #f0c27b;
+  font-weight: 600;
+}
+
 /* Timeline */
 .timeline {
   position: fixed;
@@ -204,11 +405,12 @@ svg {
 }
 
 /* The zoom control and the status stay centered on what the panel leaves visible. */
-.timeline.open ~ .zoom {
+.timeline.open:not([hidden]) ~ .zoom,
+.timeline.open:not([hidden]) ~ .chip {
   left: calc((100% - 192px) / 2);
 }
 
-.timeline.open ~ .status {
+.timeline.open:not([hidden]) ~ .status {
   right: 208px;
 }
 
@@ -335,22 +537,41 @@ svg {
 
 .viewer-path {
   position: absolute;
-  left: 16px;
-  right: 16px;
-  bottom: calc(16px + env(safe-area-inset-bottom));
-  margin: 0;
+  left: 50%;
+  bottom: calc(12px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100% - 32px);
+  min-height: 44px;
+  padding: 6px 16px;
+  border-radius: 22px;
+  background: rgba(18, 18, 20, 0.8);
   font-size: 13px;
   text-align: center;
   white-space: pre-line;
   overflow-wrap: anywhere;
-  text-shadow: 0 0 4px #000, 0 0 2px #000;
-  pointer-events: none;
 }
 
 .close {
+  left: 16px;
+}
+
+.heart {
+  right: 16px;
+}
+
+.heart[aria-pressed='true'] {
+  color: #f0c27b;
+}
+
+.heart[aria-pressed='true'] svg {
+  fill: currentColor;
+}
+
+.close,
+.heart {
   position: absolute;
   top: calc(20px + env(safe-area-inset-top));
-  left: 16px;
   width: 44px;
   height: 44px;
   border-radius: 22px;

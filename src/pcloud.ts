@@ -1,5 +1,5 @@
 import { CLIENT_ID } from './config';
-import type { Link, Location, PictureSource } from './types';
+import type { Folder, Link, Location, PictureSource } from './types';
 
 export interface Session {
   token: string;
@@ -82,8 +82,13 @@ interface Entry {
   parentfolderid: number;
 }
 
+interface FolderEntry extends Entry {
+  folderid: number;
+  contents?: FolderEntry[];
+}
+
 export class PCloudClient implements PictureSource {
-  private readonly folders = new Map<number, Promise<Entry>>();
+  private readonly parents = new Map<number, Promise<Entry>>();
 
   constructor(
     private readonly session: Session,
@@ -125,13 +130,28 @@ export class PCloudClient implements PictureSource {
     return { folder: `/${names.join('/')}`, name: metadata.name };
   }
 
+  async folders(): Promise<Folder[]> {
+    const { metadata } = await this.call<{ metadata: FolderEntry }>('listfolder', {
+      folderid: 0,
+      recursive: 1,
+      nofiles: 1,
+    });
+    const folders: Folder[] = [];
+    const queue = [...(metadata.contents ?? [])];
+    for (let entry = queue.pop(); entry; entry = queue.pop()) {
+      folders.push({ id: entry.folderid, name: entry.name, parent: entry.parentfolderid });
+      for (const child of entry.contents ?? []) queue.push(child);
+    }
+    return folders;
+  }
+
   /** Cached for the session: neighbouring pictures share their folders. */
   private folder(folderid: number): Promise<Entry> {
-    let entry = this.folders.get(folderid);
+    let entry = this.parents.get(folderid);
     if (!entry) {
       entry = this.call<{ metadata: Entry }>('listfolder', { folderid, nofiles: 1 }).then((reply) => reply.metadata);
-      entry.catch(() => this.folders.delete(folderid));
-      this.folders.set(folderid, entry);
+      entry.catch(() => this.parents.delete(folderid));
+      this.parents.set(folderid, entry);
     }
     return entry;
   }
