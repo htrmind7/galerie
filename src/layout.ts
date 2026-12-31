@@ -1,8 +1,11 @@
-import type { Grouping } from './config';
+import type { Grouping as DateGrouping } from './config';
 import type { Picture } from './types';
 
 export const GAP = 1;
 export const HEADER = 46; // 20px + 18px line + 8px
+
+/** By date, or by content: the copies of a picture then follow each other. */
+export type Grouping = DateGrouping | 'copies';
 
 export interface Group {
   label: string;
@@ -47,13 +50,13 @@ function capitalize(text: string): string {
   return text[0].toUpperCase() + text.slice(1);
 }
 
-function groupKey(date: Date, grouping: Grouping): number {
+function groupKey(date: Date, grouping: DateGrouping): number {
   if (grouping === 'year') return date.getFullYear();
   const month = date.getFullYear() * 100 + date.getMonth();
   return grouping === 'month' ? month : month * 100 + date.getDate();
 }
 
-function groupLabel(date: Date, grouping: Grouping): string {
+function groupLabel(date: Date, grouping: DateGrouping): string {
   if (grouping === 'year') return String(date.getFullYear());
   if (grouping === 'month') return capitalize(monthFormat.format(date));
   const today = new Date();
@@ -63,20 +66,20 @@ function groupLabel(date: Date, grouping: Grouping): string {
   return (date.getFullYear() === today.getFullYear() ? dayFormat : dayYearFormat).format(date);
 }
 
-/** `pictures` must be sorted by date, newest first. */
+/** `pictures` must be sorted by date, newest first, or come from findDuplicates to be grouped by copies. */
 export function computeLayout(pictures: Picture[], grouping: Grouping, columns: number, width: number): Layout {
   const cellWidth = (width - (columns - 1) * GAP) / columns;
   const cellHeight = cellWidth * 1.5;
   const groups: Group[] = [];
   const date = new Date();
-  let key = NaN;
+  let key: number | string = NaN;
 
   pictures.forEach((picture, index) => {
     date.setTime(picture.date * 1000);
-    const next = groupKey(date, grouping);
+    const next = grouping === 'copies' ? picture.hash : groupKey(date, grouping);
     if (next !== key) {
       key = next;
-      groups.push({ label: groupLabel(date, grouping), start: index, count: 0, top: 0 });
+      groups.push({ label: groupLabel(date, grouping === 'copies' ? 'day' : grouping), start: index, count: 0, top: 0 });
     }
     groups[groups.length - 1].count++;
   });

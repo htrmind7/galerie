@@ -3,12 +3,17 @@ import { type FolderTree, normalize, ROOT } from './folders';
 import { countLabel } from './layout';
 import type { Folder, Picture } from './types';
 
-export type Filter = { kind: 'favorites' } | { kind: 'folder'; id: number; name: string; ids: Set<number> };
+export type Filter = { kind: 'favorites' } | { kind: 'duplicates' } | { kind: 'folder'; id: number; name: string; ids: Set<number> };
 
 export const FOLDER_ICON = 'M3 6h6l2 2h10v11H3z';
 export const HEART_ICON =
   'M12 20.5 4.6 13a4.9 4.9 0 0 1 0-6.9 4.9 4.9 0 0 1 6.9 0l.5.5.5-.5a4.9 4.9 0 0 1 6.9 0 4.9 4.9 0 0 1 0 6.9z';
 export const ROOT_NAME = 'Hors dossier';
+
+export function filterName(filter: Filter): string {
+  if (filter.kind === 'folder') return filter.name;
+  return filter.kind === 'favorites' ? 'Favoris' : 'Doublons';
+}
 
 const MAX_RESULTS = 100;
 
@@ -19,11 +24,12 @@ export function folderFilter(tree: FolderTree | undefined, id: number, name: str
 interface PanelData {
   pictures: Picture[];
   favorites: number;
+  duplicates: number;
   filter: Filter | undefined;
   tree: () => Promise<FolderTree>;
 }
 
-/** Full screen list: all the pictures, the favourites, or one folder. */
+/** Full screen list: all the pictures, the favourites, the duplicates, or one folder. */
 export class FilterPanel {
   private readonly element = el('section', 'filter');
   private readonly body = el('div', 'filter-body');
@@ -63,8 +69,11 @@ export class FilterPanel {
     const favorites = this.createRow('Favoris', data.favorites, filter?.kind === 'favorites', () =>
       this.onSelect({ kind: 'favorites' }),
     );
+    const duplicates = this.createRow('Doublons', data.duplicates, filter?.kind === 'duplicates', () =>
+      this.onSelect({ kind: 'duplicates' }),
+    );
     const folders = el('div');
-    this.body.replaceChildren(all, favorites, el('h2', 'filter-heading', 'Dossiers'), folders);
+    this.body.replaceChildren(all, favorites, duplicates, el('h2', 'filter-heading', 'Dossiers'), folders);
     this.element.hidden = false;
     this.body.scrollTop = 0;
     this.element.focus();

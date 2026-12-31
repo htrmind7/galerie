@@ -1,6 +1,7 @@
 import { button, el, icon } from './dom';
+import { findDuplicates } from './duplicates';
 import { Favorites } from './favorites';
-import { type Filter, FilterPanel, FOLDER_ICON, folderFilter, ROOT_NAME } from './filter';
+import { type Filter, filterName, FilterPanel, FOLDER_ICON, folderFilter, ROOT_NAME } from './filter';
 import { FolderTree, ROOT } from './folders';
 import { Grid } from './grid';
 import type { Picture, PictureSource } from './types';
@@ -48,7 +49,7 @@ export class Gallery {
     this.chip.hidden = true;
     this.chip.addEventListener('click', () => history.back());
     this.grid.element.append(
-      button('filter-toggle', 'Choisir un dossier ou les favoris', icon(FOLDER_ICON), () => this.openPanel()),
+      button('filter-toggle', 'Choisir un dossier, les favoris ou les doublons', icon(FOLDER_ICON), () => this.openPanel()),
       this.chip,
     );
     document.body.prepend(this.grid.element);
@@ -111,6 +112,7 @@ export class Gallery {
     this.panel.open({
       pictures: this.all,
       favorites: this.all.filter(({ id }) => this.favorites.has(id)).length,
+      duplicates: findDuplicates(this.all).length,
       filter: this.filter,
       tree: () => this.folders(),
     });
@@ -158,13 +160,14 @@ export class Gallery {
     const { filter } = this;
     if (!filter) this.visible = this.all;
     else if (filter.kind === 'favorites') this.visible = this.all.filter(({ id }) => this.favorites.has(id));
+    else if (filter.kind === 'duplicates') this.visible = findDuplicates(this.all);
     else this.visible = this.all.filter(({ folder }) => filter.ids.has(folder));
 
-    this.grid.setPictures(this.visible);
+    this.grid.setPictures(this.visible, filter?.kind === 'duplicates');
     this.grid.element.classList.toggle('filtered', filter !== undefined);
     this.chip.hidden = !filter;
     if (filter) {
-      const name = filter.kind === 'favorites' ? 'Favoris' : filter.name;
+      const name = filterName(filter);
       this.chip.replaceChildren(el('span', 'chip-name', name), icon('M6 6l12 12M18 6 6 18'));
       this.chip.setAttribute('aria-label', `${name} : revenir à toutes les images`);
     }
@@ -174,10 +177,11 @@ export class Gallery {
   private updateStatus(): void {
     let empty = '';
     if (this.filter && this.visible.length === 0) {
-      empty =
-        this.filter.kind === 'favorites'
-          ? 'Aucun favori. Ouvre une image et touche le cœur.'
-          : 'Aucune image dans ce dossier.';
+      empty = {
+        favorites: 'Aucun favori. Ouvre une image et touche le cœur.',
+        duplicates: 'Aucun doublon.',
+        folder: 'Aucune image dans ce dossier.',
+      }[this.filter.kind];
     }
     this.grid.setStatus(this.syncStatus || empty);
   }

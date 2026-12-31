@@ -22,13 +22,18 @@ function folderPath(id: number): string {
   return folder ? `${folderPath(folder.parent)}/${folder.name}` : '';
 }
 
+// Now and then, a picture is a copy of an older one stored in another folder.
+function contentOf(id: number): number {
+  return id % 97 === 0 ? id + 60 : id;
+}
+
 export function demoPictures(count: number): Picture[] {
   const now = Math.floor(Date.now() / 1000);
   // About 150 pictures a day.
   return Array.from({ length: count }, (_, i) => ({
     id: i + 1,
     date: now - i * 576,
-    hash: '0',
+    hash: String(contentOf(i + 1)),
     type: 'image/svg+xml',
     folder: folderOf(i + 1),
   }));
@@ -47,5 +52,5 @@ function link(id: number): Link {
 export const demoSource: PictureSource = {
   location: async (id) => ({ folder: folderPath(folderOf(id)) || '/', name: `image-${id}.svg` }),
   folders: async () => FOLDERS,
-  thumbLinks: async (ids) => new Map(ids.map((id) => [id, link(id)])),
+  thumbLinks: async (ids) => new Map(ids.map((id) => [id, link(contentOf(id))])),
 };
